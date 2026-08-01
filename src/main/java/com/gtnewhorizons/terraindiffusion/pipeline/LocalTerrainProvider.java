@@ -267,6 +267,19 @@ public final class LocalTerrainProvider {
         return String.format("%.1f", v);
     }
 
+    private static HeightmapData buildHeightmapData(float[] elevFlat, TDBiome[] biomeFlat, int H, int W) {
+        short[][] heightmap = new short[H][W];
+        TDBiome[][] biomes = new TDBiome[H][W];
+        for (int r = 0; r < H; r++) {
+            for (int c = 0; c < W; c++) {
+                float e = elevFlat[r * W + c];
+                heightmap[r][c] = (short) Math.max(-32768, Math.min(32767, (int) Math.floor(e)));
+                biomes[r][c] = biomeFlat[r * W + c];
+            }
+        }
+        return new HeightmapData(heightmap, biomes, W, H);
+    }
+
     private static final class CacheKey {
         final int i1, j1, i2, j2;
 

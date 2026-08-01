@@ -8,6 +8,7 @@ import rwg.biomes.realistic.RealisticBiomeBase;
 import com.gtnewhorizons.terraindiffusion.pipeline.LocalTerrainProvider;
 import com.gtnewhorizons.terraindiffusion.pipeline.LocalTerrainProvider.HeightmapData;
 import com.gtnewhorizons.terraindiffusion.pipeline.TDBiome;
+import com.gtnewhorizons.terraindiffusion.pipeline.TdLog;
 import com.gtnewhorizons.terraindiffusion.world.HeightConverter;
 
 /**
