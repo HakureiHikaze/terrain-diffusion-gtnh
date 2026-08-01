@@ -81,9 +81,24 @@ public final class PipelineModels implements AutoCloseable {
 
     private PipelineModels() {
         ModelPathResolver.ensureAssetsReady();
+        TdLog.info("Model assets dir: {}", ModelPathResolver.modelDir());
+        logModelFile(COARSE_FILE_NAME);
+        logModelFile(BASE_FILE_NAME);
+        logModelFile(DECODER_FILE_NAME);
+        logModelFile(ModelPathResolver.CONFIG_FILE);
+        logModelFile("pipeline_data.json");
         this.coarseModel = new OnnxModel(ModelPathResolver.resolve(COARSE_FILE_NAME), "coarse");
         this.baseModel = new OnnxModel(ModelPathResolver.resolve(BASE_FILE_NAME), "base");
         this.decoderModel = new OnnxModel(ModelPathResolver.resolve(DECODER_FILE_NAME), "decoder");
+    }
+
+    private static void logModelFile(String name) {
+        try {
+            long bytes = java.nio.file.Files.size(ModelPathResolver.resolve(name));
+            TdLog.info("Model asset '{}': {} MB", name, String.format("%.1f", bytes / (1024.0 * 1024.0)));
+        } catch (Exception e) {
+            TdLog.warn("Model asset '{}' missing: {}", name, e.getMessage());
+        }
     }
 
     public OnnxModel getCoarseModel() { return coarseModel; }

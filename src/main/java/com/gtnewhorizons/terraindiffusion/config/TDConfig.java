@@ -40,6 +40,35 @@ public final class TDConfig {
         return readString("inference.device", "auto");
     }
 
+    /** Logging level: DEBUG, INFO, WARN or ERROR (case-insensitive). Default INFO. */
+    public static String logLevel() {
+        return readString("log.level", "INFO").toUpperCase();
+    }
+
+    /** Level ordinal used by TdLog: 0=DEBUG, 1=INFO, 2=WARN, 3=ERROR. */
+    public static int logLevelOrdinal() {
+        String level = logLevel();
+        switch (level) {
+            case "DEBUG":
+                return 0;
+            case "INFO":
+                return 1;
+            case "WARN":
+            case "WARNING":
+                return 2;
+            case "ERROR":
+            case "SEVERE":
+                return 3;
+            default:
+                return 1;
+        }
+    }
+
+    /** True when per-chunk debug terrain stats should be logged. */
+    public static boolean debugTerrain() {
+        return logLevelOrdinal() <= 0 || readBoolean("log.terrain_stats", false);
+    }
+
     /** Offload inactive models from VRAM between pipeline stages. */
     public static boolean offloadModels() {
         return readBoolean("inference.offload_models", true);

@@ -44,6 +44,14 @@ public class TerrainDiffusionGTNH {
 
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        // Config summary — useful to confirm the resolved settings at a glance.
+        System.out.println("[TerrainDiffusion] Config: inference.device=" + TDConfig.inferenceDevice()
+                + " offload_models=" + TDConfig.offloadModels()
+                + " tile_size=" + TDConfig.tileSize()
+                + " world.vertical_scale=" + TDConfig.verticalScale()
+                + " rwg.enabled=" + TDConfig.rwgEnabled()
+                + " log.level=" + TDConfig.logLevel()
+                + " model.dir=" + TDConfig.modelDir());
         try {
             ModelPathResolver.ensureAssetsReady();
             PipelineModels.load();

@@ -94,6 +94,10 @@ public final class WorldPipelineModelConfig {
             try (Reader configReader = Files.newBufferedReader(configPath, StandardCharsets.UTF_8)) {
                 ConfigJson config = GSON.fromJson(configReader, ConfigJson.class);
                 validateConfig(config);
+                TdLog.info("Pipeline config from '{}': nativeRes={} latentCompression={} residualMean={} residualStd={} "
+                        + "coarsePooling={} dropWaterPct={}",
+                        configPath, config.nativeResolution, config.latentCompression, config.residualMean,
+                        config.residualStd, config.coarsePooling, config.dropWaterPercent);
                 return config;
             }
         } catch (Exception exception) {

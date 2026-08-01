@@ -208,6 +208,7 @@ public final class LocalTerrainProvider {
     /** Scale 1: block coords == native pixel coords. */
     private HeightmapData handle1x(int i1, int j1, int i2, int j2) {
         int H = i2 - i1, W = j2 - j1;
+        long start = System.currentTimeMillis();
 
         float[] elevPadded = pipeline.get(i1 - 1, j1 - 1, i2 + 1, j2 + 1, false)[0];
         float[][] out = pipeline.get(i1, j1, i2, j2, true);
@@ -216,20 +217,54 @@ public final class LocalTerrainProvider {
 
         float nativeResolution = WorldPipelineModelConfig.nativeResolution();
         TDBiome[] biomeFlat = BiomeClassifier.classify(elevFlat, climate, i1, j1, elevPadded, H, W, nativeResolution);
-        return buildHeightmapData(elevFlat, biomeFlat, H, W);
+        HeightmapData data = buildHeightmapData(elevFlat, biomeFlat, H, W);
+        long elapsed = System.currentTimeMillis() - start;
+
+        logTerrainStats(i1, j1, i2, j2, elevFlat, biomeFlat, elapsed, nativeResolution);
+        return data;
     }
 
-    private static HeightmapData buildHeightmapData(float[] elevFlat, TDBiome[] biomeFlat, int H, int W) {
-        short[][] heightmap = new short[H][W];
-        TDBiome[][] biomes = new TDBiome[H][W];
-        for (int r = 0; r < H; r++) {
-            for (int c = 0; c < W; c++) {
-                float e = elevFlat[r * W + c];
-                heightmap[r][c] = (short) Math.max(-32768, Math.min(32767, (int) Math.floor(e)));
-                biomes[r][c] = biomeFlat[r * W + c];
+    /**
+     * Logs one line per fetched tile with the raw pipeline stats needed to diagnose
+     * terrain problems (e.g. an all-ocean world). The elevation is in meters.
+     */
+    private static void logTerrainStats(int i1, int j1, int i2, int j2,
+            float[] elevFlat, TDBiome[] biomeFlat, long elapsed, float nativeResolution) {
+        float min = Float.POSITIVE_INFINITY, max = Float.NEGATIVE_INFINITY, sum = 0;
+        int land = 0;
+        int[] biomeCounts = new int[TDBiome.values().length];
+        for (int i = 0; i < elevFlat.length; i++) {
+            float e = elevFlat[i];
+            if (e < min) min = e;
+            if (e > max) max = e;
+            sum += e;
+            if (e > 0) land++;
+            biomeCounts[biomeFlat[i].ordinal()]++;
+        }
+        float mean = sum / elevFlat.length;
+        float landPct = 100f * land / elevFlat.length;
+
+        StringBuilder sb = new StringBuilder(160);
+        for (TDBiome b : TDBiome.values()) {
+            int n = biomeCounts[b.ordinal()];
+            if (n > 0) {
+                sb.append(' ').append(b.name()).append('=').append(n);
             }
         }
-        return new HeightmapData(heightmap, biomes, W, H);
+
+        // Convert a representative meter value to MC Y so the log is human-readable.
+        String yRef = "n/a";
+        if (min < 0 && max > 0) {
+            yRef = String.valueOf(HeightConverter.metersToMinecraftY((min + max) / 2f));
+        }
+
+        TdLog.info("TERRAIN tile z[{}..{}] x[{}..{}] ({}, native={}m/px, {}ms): elevM min={} max={} mean={} land={}% refY={} | biomeCounts:{}",
+                i1, i2, j1, j2, "scale1", nativeResolution, elapsed,
+                fmt(min), fmt(max), fmt(mean), fmt(landPct), yRef, sb.toString());
+    }
+
+    private static String fmt(float v) {
+        return String.format("%.1f", v);
     }
 
     private static final class CacheKey {

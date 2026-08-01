@@ -38,17 +38,22 @@ public final class TerrainDiffusionBridge implements ITerrainDiffusionBridge {
         int j1 = bounds[1];
 
         int[] biomeCounts = new int[TDBiome.values().length];
+        int hMin = Integer.MAX_VALUE, hMax = Integer.MIN_VALUE, hSum = 0;
         for (int z = 0; z < 16; z++) {
             int lz = blockZ0 + z - i1;
             for (int x = 0; x < 16; x++) {
                 int lx = blockX0 + x - j1;
                 TDBiome biome = data.biomes[lz][lx];
                 int idx = z * 16 + x;
-                heights[idx] = HeightConverter.metersToMinecraftY(data.heightmap[lz][lx]);
+                int y = HeightConverter.metersToMinecraftY(data.heightmap[lz][lx]);
+                heights[idx] = y;
                 riverStrength[idx] = 1.0f; // keep RWG river carving off
                 RealisticBiomeBase slot = biomeResolver.resolve(biome, blockX0 + x, blockZ0 + z);
                 biomes[idx] = slot;
                 biomeCounts[biome.ordinal()]++;
+                if (y < hMin) hMin = y;
+                if (y > hMax) hMax = y;
+                hSum += y;
             }
         }
 
@@ -58,6 +63,20 @@ public final class TerrainDiffusionBridge implements ITerrainDiffusionBridge {
         RealisticBiomeBase dominantSlot = biomeResolver.resolve(dominant, blockX0 + 8, blockZ0 + 8);
         if (dominantSlot != null) {
             mapGenBiomes[dominantSlot.biomeID] = 1f;
+        }
+
+        if (TdLog.getLevel() <= TdLog.LEVEL_DEBUG) {
+            StringBuilder sb = new StringBuilder(64);
+            for (TDBiome b : TDBiome.values()) {
+                int n = biomeCounts[b.ordinal()];
+                if (n > 0) {
+                    sb.append(' ').append(b.name()).append('=').append(n);
+                }
+            }
+            TdLog.debug("CHUNK ({},{}) block z[{}..{}] x[{}..{}]: Y min={} max={} avg={} dominant={}->slot{} | biomes:{}",
+                    chunkX, chunkZ, blockZ0, blockZ0 + 15, blockX0, blockX0 + 15,
+                    hMin, hMax, hSum / 256, dominant,
+                    dominantSlot != null ? dominantSlot.biomeID : -1, sb.toString());
         }
     }
 

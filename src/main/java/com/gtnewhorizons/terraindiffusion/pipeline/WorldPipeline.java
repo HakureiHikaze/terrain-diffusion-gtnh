@@ -126,6 +126,7 @@ public final class WorldPipeline implements AutoCloseable {
     }
 
     private FloatTensor coarseTile(int[] wi, float[] ww) {
+        long t0 = System.currentTimeMillis();
         int S = COARSE_TILE_SIZE, ST = COARSE_TILE_STRIDE;
         int i = wi[1], j = wi[2];
         int i1 = i * ST, j1 = j * ST;
@@ -206,6 +207,7 @@ public final class WorldPipeline implements AutoCloseable {
             for (int px = 0; px < S * S; px++)
                 result.data[ch * S * S + px] = out[ch * S * S + px] * ww[px];
         System.arraycopy(ww, 0, result.data, 6 * S * S, S * S);
+        TdLog.debug("STAGE coarse tile ({},{}): {}ms", i, j, System.currentTimeMillis() - t0);
         return result;
     }
 
@@ -237,6 +239,7 @@ public final class WorldPipeline implements AutoCloseable {
     private List<FloatTensor> latentBatch(List<int[]> wis, List<FloatTensor> prevSamples,
                                            List<FloatTensor> coarseSlices, float t,
                                            int seedOffset, float[] ww) {
+        long t0 = System.currentTimeMillis();
         int S = LATENT_TILE_SIZE, ST = LATENT_TILE_STRIDE;
         int batch = wis.size();
         float cosT = (float) Math.cos(t), sinT = (float) Math.sin(t);
@@ -307,6 +310,7 @@ public final class WorldPipeline implements AutoCloseable {
             System.arraycopy(ww, 0, out.data, 5 * S * S, S * S);
             results.add(out);
         }
+        TdLog.debug("STAGE latent batch of {}: {}ms", batch, System.currentTimeMillis() - t0);
         return results;
     }
 
@@ -379,6 +383,7 @@ public final class WorldPipeline implements AutoCloseable {
     }
 
     private FloatTensor decoderTile(int[] wi, FloatTensor latentSlice, float t, float[] ww) {
+        long t0 = System.currentTimeMillis();
         int S = DECODER_TILE_SIZE, ST = DECODER_TILE_STRIDE, lc = LATENT_COMPRESSION;
         int Slc = S / lc;
         int i1 = wi[1] * ST, j1 = wi[2] * ST;
@@ -417,6 +422,7 @@ public final class WorldPipeline implements AutoCloseable {
         FloatTensor result = new FloatTensor(new int[]{2, S, S});
         for (int px = 0; px < S * S; px++) result.data[px] = newSample[px] * ww[px];
         System.arraycopy(ww, 0, result.data, S * S, S * S);
+        TdLog.debug("STAGE decoder tile ({},{}): {}ms", wi[1], wi[2], System.currentTimeMillis() - t0);
         return result;
     }
 
@@ -449,9 +455,12 @@ public final class WorldPipeline implements AutoCloseable {
      * @return float[2]: [0] = elev (H*W flat), [1] = climate (5*H*W flat, or null)
      */
     public float[][] get(int i1, int j1, int i2, int j2, boolean withClimate) {
+        long t0 = System.currentTimeMillis();
         float[] elevFlat = computeElev(i1, j1, i2, j2);
         int H = i2 - i1, W = j2 - j1;
         float[] climate = withClimate ? computeClimate(i1, j1, i2, j2, elevFlat, H, W) : null;
+        TdLog.debug("PIPELINE get region z[{}..{}] x[{}..{}] climate={} : {}ms",
+                i1, i2, j1, j2, withClimate, System.currentTimeMillis() - t0);
         return new float[][]{elevFlat, climate};
     }
 
