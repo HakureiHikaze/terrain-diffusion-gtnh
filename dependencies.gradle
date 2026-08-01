@@ -5,10 +5,8 @@ dependencies {
 
     // Our forked RWG with the ITerrainDiffusionBridge seam. Build ../RWG first.
     compile fileTree(dir: '../RWG/build/libs', include: '*.jar')
-
-    // GTNH's runtime classpath does NOT expose slf4j (the upstream Fabric mod relies on it),
-    // so it must be bundled into the mod jar. Without a binding, slf4j calls degrade to no-ops.
-    shadowCompile 'org.slf4j:slf4j-api:1.7.36'
+    // NOTE: no slf4j dependency. GTNH's runtime lacks slf4j AND LaunchClassLoader
+    // parent-delegates the org.slf4j package, so bundling it is useless. Logging uses TdLog.
 }
 
 repositories {

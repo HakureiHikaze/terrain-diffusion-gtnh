@@ -4,8 +4,6 @@ import ai.onnxruntime.*;
 import ai.onnxruntime.providers.CoreMLFlags;
 import ai.onnxruntime.providers.OrtCUDAProviderOptions;
 import com.gtnewhorizons.terraindiffusion.config.TDConfig;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.nio.FloatBuffer;
 import java.nio.file.Files;
@@ -28,7 +26,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class OnnxModel implements AutoCloseable {
 
-    private static final Logger LOG = LoggerFactory.getLogger(OnnxModel.class);
     private static final String OPTIMIZED_MODELS_DIR_NAME = "onnx-cache";
 
     private static volatile String resolvedInferenceProvider = null;
@@ -77,7 +74,7 @@ public final class OnnxModel implements AutoCloseable {
                     throw initialLoadException;
                 }
                 closeLoadedSessions();
-                LOG.warn("Cached optimized ONNX model '{}' failed to load. Rebuilding cache: {}",
+                TdLog.warn("Cached optimized ONNX model '{}' failed to load. Rebuilding cache: {}",
                         name, initialLoadException.getMessage());
                 deleteOptimizedCacheFile(initialOptimizedModelLoadResult.optimizedModelPath);
                 OptimizedModelLoadResult rebuiltOptimizedModelLoadResult = optimizeModelAtRuntime(sourceModelBytes, true);
@@ -118,11 +115,11 @@ public final class OnnxModel implements AutoCloseable {
                     StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE
             );
-            LOG.info("Optimized ONNX model '{}' at runtime ({} KB -> {} KB)",
+            TdLog.info("Optimized ONNX model '{}' at runtime ({} KB -> {} KB)",
                     name, sourceModelBytes.length / 1024, optimizedModelBytesFromDisk.length / 1024);
             return new OptimizedModelLoadResult(optimizedModelBytesFromDisk, optimizedModelPath, false);
         } catch (Exception optimizationException) {
-            LOG.warn("Runtime ONNX optimization failed for '{}', using source model bytes: {}",
+            TdLog.warn("Runtime ONNX optimization failed for '{}', using source model bytes: {}",
                     name, optimizationException.getMessage());
             return new OptimizedModelLoadResult(sourceModelBytes, optimizedModelPath, false);
         }
@@ -139,7 +136,7 @@ public final class OnnxModel implements AutoCloseable {
             resolvedInferenceProvider = provider;
         }
         if (providerLoggedOnce.compareAndSet(false, true)) {
-            LOG.info("Terrain diffusion inference: {}", provider);
+            TdLog.info("Terrain diffusion inference: {}", provider);
         }
     }
 
@@ -153,7 +150,7 @@ public final class OnnxModel implements AutoCloseable {
             this.cpuSession = env.createSession(modelBytes, sessionOptions);
             this.gpuSession = null;
             setResolvedProviderOnce("CPU");
-            LOG.info("ONNX model '{}' loaded on CPU ({} KB) in {} ms",
+            TdLog.info("ONNX model '{}' loaded on CPU ({} KB) in {} ms",
                     name, modelBytes.length / 1024, System.currentTimeMillis() - startMillis);
             return;
         }
@@ -168,13 +165,13 @@ public final class OnnxModel implements AutoCloseable {
             }
             this.gpuSession = env.createSession(modelBytes, sessionOptions);
             this.cpuSession = null;
-            LOG.info("ONNX model '{}' loaded on GPU ({} KB) in {} ms",
+            TdLog.info("ONNX model '{}' loaded on GPU ({} KB) in {} ms",
                     name, modelBytes.length / 1024, System.currentTimeMillis() - startMillis);
             return;
         }
         this.cpuSession = null;
         this.gpuSession = null;
-        LOG.info("ONNX model '{}' bytes cached in CPU RAM ({} KB) in {} ms",
+        TdLog.info("ONNX model '{}' bytes cached in CPU RAM ({} KB) in {} ms",
                 name, modelBytes.length / 1024, System.currentTimeMillis() - startMillis);
     }
 
@@ -193,7 +190,7 @@ public final class OnnxModel implements AutoCloseable {
         try {
             Files.deleteIfExists(optimizedModelPath);
         } catch (Exception deleteException) {
-            LOG.warn("Failed to delete optimized cache '{}' for '{}': {}",
+            TdLog.warn("Failed to delete optimized cache '{}' for '{}': {}",
                     optimizedModelPath, name, deleteException.getMessage());
         }
     }
@@ -276,7 +273,7 @@ public final class OnnxModel implements AutoCloseable {
         if (gpuSlotHolder == this) return;
 
         if (activeGpuSession != null) {
-            LOG.debug("Evicting '{}' from GPU, loading '{}'",
+            TdLog.debug("Evicting '{}' from GPU, loading '{}'",
                     gpuSlotHolder != null ? gpuSlotHolder.name : "?", name);
             try { activeGpuSession.close(); } catch (OrtException ignored) {}
             activeGpuSession = null;
@@ -289,7 +286,7 @@ public final class OnnxModel implements AutoCloseable {
             addGpuProvider(opts);
             activeGpuSession = env.createSession(optimizedModelBytes, opts);
             gpuSlotHolder = this;
-            LOG.debug("GPU session ready for '{}'", name);
+            TdLog.debug("GPU session ready for '{}'", name);
         } catch (OrtException e) {
             throw new RuntimeException("Failed to create GPU session for: " + name, e);
         }
@@ -312,7 +309,7 @@ public final class OnnxModel implements AutoCloseable {
             setResolvedProviderOnce("CUDA");
         } catch (Throwable t) {
             if (cudaWarnLoggedOnce.compareAndSet(false, true)) {
-                LOG.warn("CUDA not available: {} - {}. This is expected if you are not using a CUDA build.",
+                TdLog.warn("CUDA not available: {} - {}. This is expected if you are not using a CUDA build.",
                         t.getClass().getSimpleName(), t.getMessage());
             }
         }
@@ -324,7 +321,7 @@ public final class OnnxModel implements AutoCloseable {
                 setResolvedProviderOnce("DirectML");
             } catch (Throwable t) {
                 if (dmlWarnLoggedOnce.compareAndSet(false, true)) {
-                    LOG.warn("DirectML not available: {} - {}. This is expected if you are not using a DirectML build.",
+                    TdLog.warn("DirectML not available: {} - {}. This is expected if you are not using a DirectML build.",
                             t.getClass().getSimpleName(), t.getMessage());
                 }
             }
@@ -339,7 +336,7 @@ public final class OnnxModel implements AutoCloseable {
                 setResolvedProviderOnce("CoreML");
             } catch (Throwable t) {
                 if (coremlWarnLoggedOnce.compareAndSet(false, true)) {
-                    LOG.warn("CoreML not available: {} - {}. This is expected on non-macOS platforms.",
+                    TdLog.warn("CoreML not available: {} - {}. This is expected on non-macOS platforms.",
                             t.getClass().getSimpleName(), t.getMessage());
                 }
             }
@@ -352,7 +349,7 @@ public final class OnnxModel implements AutoCloseable {
         if (!added) {
             setResolvedProviderOnce("CPU");
             if (noGpuWarnLoggedOnce.compareAndSet(false, true)) {
-                LOG.warn("No GPU provider loaded. Check drivers and that the mod jar is the GPU build.");
+                TdLog.warn("No GPU provider loaded. Check drivers and that the mod jar is the GPU build.");
             }
         }
     }
