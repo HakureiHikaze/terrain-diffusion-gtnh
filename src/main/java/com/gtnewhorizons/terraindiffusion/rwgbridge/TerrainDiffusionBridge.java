@@ -1,0 +1,121 @@
+package com.gtnewhorizons.terraindiffusion.rwgbridge;
+
+import java.util.Arrays;
+
+import rwg.api.ITerrainDiffusionBridge;
+import rwg.biomes.realistic.RealisticBiomeBase;
+
+import com.gtnewhorizons.terraindiffusion.pipeline.LocalTerrainProvider;
+import com.gtnewhorizons.terraindiffusion.pipeline.LocalTerrainProvider.HeightmapData;
+import com.gtnewhorizons.terraindiffusion.pipeline.TDBiome;
+import com.gtnewhorizons.terraindiffusion.world.HeightConverter;
+
+/**
+ * Bridges the AI terrain pipeline into RWG.
+ *
+ * <p>Terrain height comes entirely from the diffusion model; RWG's river carving is
+ * disabled (the model already produces drainage). Biome placement comes from the AI
+ * climate classifier mapped to RWG slots, so RWG's surface/decoration/ore/structure
+ * logic keeps running on top of AI terrain.
+ */
+public final class TerrainDiffusionBridge implements ITerrainDiffusionBridge {
+
+    public static final TerrainDiffusionBridge INSTANCE = new TerrainDiffusionBridge();
+
+    private final RwgBiomeResolver biomeResolver = new RwgBiomeResolver();
+
+    private TerrainDiffusionBridge() {
+    }
+
+    @Override
+    public void generateChunkHeights(int chunkX, int chunkZ, RealisticBiomeBase[] biomes, float[] heights,
+            float[] riverStrength, float[] mapGenBiomes) {
+        int blockX0 = chunkX << 4;
+        int blockZ0 = chunkZ << 4;
+        int[] bounds = LocalTerrainProvider.tileBoundsForBlock(blockX0, blockZ0);
+        HeightmapData data = fetchTile(bounds[0], bounds[1], bounds[2], bounds[3]);
+        int i1 = bounds[0];
+        int j1 = bounds[1];
+
+        int[] biomeCounts = new int[TDBiome.values().length];
+        for (int z = 0; z < 16; z++) {
+            int lz = blockZ0 + z - i1;
+            for (int x = 0; x < 16; x++) {
+                int lx = blockX0 + x - j1;
+                TDBiome biome = data.biomes[lz][lx];
+                int idx = z * 16 + x;
+                heights[idx] = HeightConverter.metersToMinecraftY(data.heightmap[lz][lx]);
+                riverStrength[idx] = 1.0f; // keep RWG river carving off
+                RealisticBiomeBase slot = biomeResolver.resolve(biome, blockX0 + x, blockZ0 + z);
+                biomes[idx] = slot;
+                biomeCounts[biome.ordinal()]++;
+            }
+        }
+
+        // Keep the dominant biome's map structures (volcanoes, ancient ruins, ...).
+        Arrays.fill(mapGenBiomes, 0f);
+        TDBiome dominant = dominantBiome(biomeCounts);
+        RealisticBiomeBase dominantSlot = biomeResolver.resolve(dominant, blockX0 + 8, blockZ0 + 8);
+        if (dominantSlot != null) {
+            mapGenBiomes[dominantSlot.biomeID] = 1f;
+        }
+    }
+
+    @Override
+    public RealisticBiomeBase getBiomeAt(int blockX, int blockZ) {
+        HeightmapData data = queryCached(blockX, blockZ);
+        if (data == null) {
+            return biomeResolver.resolve(TDBiome.PLAINS, blockX, blockZ);
+        }
+        TDBiome biome = data.biomes[blockZ - lastI1][blockX - lastJ1];
+        return biomeResolver.resolve(biome, blockX, blockZ);
+    }
+
+    @Override
+    public float getHeightAt(int blockX, int blockZ) {
+        HeightmapData data = queryCached(blockX, blockZ);
+        if (data == null) {
+            return HeightConverter.SEA_LEVEL;
+        }
+        return HeightConverter.metersToMinecraftY(data.heightmap[blockZ - lastI1][blockX - lastJ1]);
+    }
+
+    private HeightmapData fetchTile(int i1, int j1, int i2, int j2) {
+        return LocalTerrainProvider.getInstance().fetchHeightmap(i1, j1, i2, j2);
+    }
+
+    /**
+     * Non-blocking tile lookup for arbitrary block columns. Only returns data already
+     * cached by chunk generation, so gameplay-time biome/height queries never stall
+     * the server on a new inference.
+     */
+    private HeightmapData queryCached(int blockX, int blockZ) {
+        if (lastData != null && blockX >= lastJ1 && blockX < lastJ2 && blockZ >= lastI1 && blockZ < lastI2) {
+            return lastData;
+        }
+        int[] bounds = LocalTerrainProvider.tileBoundsForBlock(blockX, blockZ);
+        HeightmapData data = LocalTerrainProvider.getInstance().getCachedHeightmap(bounds[0], bounds[1], bounds[2], bounds[3]);
+        if (data != null) {
+            lastData = data;
+            lastI1 = bounds[0];
+            lastJ1 = bounds[1];
+            lastI2 = bounds[2];
+            lastJ2 = bounds[3];
+        }
+        return data;
+    }
+
+    private static TDBiome dominantBiome(int[] counts) {
+        int best = 0;
+        for (int i = 1; i < counts.length; i++) {
+            if (counts[i] > counts[best]) {
+                best = i;
+            }
+        }
+        return TDBiome.values()[best];
+    }
+
+    // Last cached tile, kept for fast repeated block queries.
+    private HeightmapData lastData;
+    private int lastI1, lastJ1, lastI2, lastJ2;
+}

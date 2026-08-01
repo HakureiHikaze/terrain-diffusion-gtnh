@@ -1,0 +1,20 @@
+[
+  {
+    "modid": "terrain-diffusion",
+    "name": "Terrain Diffusion GTNH",
+    "description": "AI terrain generation (diffusion models) integrated with Realistic World Gen. Replaces RWG terrain height and biome placement with GPU-generated realistic elevation; RWG surface, decoration, ore and structure logic keeps working on top.",
+    "version": "1.0.0",
+    "mcversion": "1.7.10",
+    "url": "https://github.com/xandergos/terrain-diffusion-mc",
+    "authorList": [
+      "xandergos (upstream)",
+      "GTNH port"
+    ],
+    "credits": "Terrain Diffusion by Alexander Goslin",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": [
+      "RWG"
+    ]
+  }
+]

@@ -1,0 +1,17 @@
+dependencies {
+    // Bundled ONNX Runtime with DirectML (Windows GPU). Java 8 compatible (class file v52),
+    // ships its native dlls under ai/onnxruntime/native/. Also provides the CPU EP as fallback.
+    shadowCompile files('libs/onnxruntime-dml.jar')
+
+    // Our forked RWG with the ITerrainDiffusionBridge seam. Build ../RWG first.
+    compile fileTree(dir: '../RWG/build/libs', include: '*.jar')
+
+    // Provided by Minecraft 1.7.10 at runtime; only needed on the compile classpath.
+    compile 'org.slf4j:slf4j-api:1.7.36'
+}
+
+repositories {
+    flatDir {
+        dirs 'libs'
+    }
+}
