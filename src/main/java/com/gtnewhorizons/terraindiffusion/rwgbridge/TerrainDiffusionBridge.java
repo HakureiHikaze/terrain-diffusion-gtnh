@@ -41,12 +41,13 @@ public final class TerrainDiffusionBridge implements ITerrainDiffusionBridge {
         int[] biomeCounts = new int[TDBiome.values().length];
         int hMin = Integer.MAX_VALUE, hMax = Integer.MIN_VALUE, hSum = 0;
         for (int z = 0; z < 16; z++) {
-            int lz = blockZ0 + z - i1;
             for (int x = 0; x < 16; x++) {
-                int lx = blockX0 + x - j1;
-                TDBiome biome = data.biomes[lz][lx];
+                // Mirror the tile data inside each chunk about the main diagonal
+                // (x,z) -> (z,x): column (x,z) shows the tile data of the mirrored
+                // column (z,x) within the same chunk, i.e. row index uses x, col uses z.
+                TDBiome biome = data.biomes[blockZ0 + x - i1][blockX0 + z - j1];
                 int idx = z * 16 + x;
-                int y = HeightConverter.metersToMinecraftY(data.heightmap[lz][lx]);
+                int y = HeightConverter.metersToMinecraftY(data.heightmap[blockZ0 + x - i1][blockX0 + z - j1]);
                 heights[idx] = y;
                 riverStrength[idx] = 1.0f; // keep RWG river carving off
                 RealisticBiomeBase slot = biomeResolver.resolve(biome, blockX0 + x, blockZ0 + z);
@@ -92,7 +93,10 @@ public final class TerrainDiffusionBridge implements ITerrainDiffusionBridge {
         if (data == null) {
             return biomeResolver.resolve(TDBiome.PLAINS, blockX, blockZ);
         }
-        TDBiome biome = data.biomes[blockZ - lastI1][blockX - lastJ1];
+        // Same in-chunk main-diagonal mirror as generateChunkHeights: row uses X, col uses Z.
+        int bx0 = Math.floorDiv(blockX, 16) << 4;
+        int bz0 = Math.floorDiv(blockZ, 16) << 4;
+        TDBiome biome = data.biomes[bz0 + blockX - bx0 - lastI1][bx0 + blockZ - bz0 - lastJ1];
         return biomeResolver.resolve(biome, blockX, blockZ);
     }
 
@@ -102,7 +106,9 @@ public final class TerrainDiffusionBridge implements ITerrainDiffusionBridge {
         if (data == null) {
             return HeightConverter.SEA_LEVEL;
         }
-        return HeightConverter.metersToMinecraftY(data.heightmap[blockZ - lastI1][blockX - lastJ1]);
+        int bx0 = Math.floorDiv(blockX, 16) << 4;
+        int bz0 = Math.floorDiv(blockZ, 16) << 4;
+        return HeightConverter.metersToMinecraftY(data.heightmap[bz0 + blockX - bx0 - lastI1][bx0 + blockZ - bz0 - lastJ1]);
     }
 
     private HeightmapData fetchTile(int i1, int j1, int i2, int j2) {
