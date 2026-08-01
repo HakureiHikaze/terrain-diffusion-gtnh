@@ -6,8 +6,9 @@ dependencies {
     // Our forked RWG with the ITerrainDiffusionBridge seam. Build ../RWG first.
     compile fileTree(dir: '../RWG/build/libs', include: '*.jar')
 
-    // Provided by Minecraft 1.7.10 at runtime; only needed on the compile classpath.
-    compile 'org.slf4j:slf4j-api:1.7.36'
+    // GTNH's runtime classpath does NOT expose slf4j (the upstream Fabric mod relies on it),
+    // so it must be bundled into the mod jar. Without a binding, slf4j calls degrade to no-ops.
+    shadowCompile 'org.slf4j:slf4j-api:1.7.36'
 }
 
 repositories {
