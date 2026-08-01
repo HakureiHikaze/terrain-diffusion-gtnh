@@ -220,7 +220,7 @@ public final class LocalTerrainProvider {
         HeightmapData data = buildHeightmapData(elevFlat, biomeFlat, H, W);
         long elapsed = System.currentTimeMillis() - start;
 
-        logTerrainStats(i1, j1, i2, j2, elevFlat, biomeFlat, elapsed, nativeResolution);
+        logTerrainStats(i1, j1, i2, j2, elevFlat, biomeFlat, climate, elapsed, nativeResolution);
         return data;
     }
 
@@ -229,7 +229,7 @@ public final class LocalTerrainProvider {
      * terrain problems (e.g. an all-ocean world). The elevation is in meters.
      */
     private static void logTerrainStats(int i1, int j1, int i2, int j2,
-            float[] elevFlat, TDBiome[] biomeFlat, long elapsed, float nativeResolution) {
+            float[] elevFlat, TDBiome[] biomeFlat, float[] climate, long elapsed, float nativeResolution) {
         float min = Float.POSITIVE_INFINITY, max = Float.NEGATIVE_INFINITY, sum = 0;
         int land = 0;
         int[] biomeCounts = new int[TDBiome.values().length];
@@ -243,6 +243,31 @@ public final class LocalTerrainProvider {
         }
         float mean = sum / elevFlat.length;
         float landPct = 100f * land / elevFlat.length;
+
+        // Climate stats (channels: [0]=temp C, [2]=precip mm/yr), on land pixels only.
+        String climateStr = "n/a";
+        if (climate != null && climate.length >= 4 * elevFlat.length) {
+            int n = elevFlat.length;
+            float tMin = Float.POSITIVE_INFINITY, tMax = Float.NEGATIVE_INFINITY, tSum = 0;
+            float pMin = Float.POSITIVE_INFINITY, pMax = Float.NEGATIVE_INFINITY, pSum = 0;
+            int landPx = 0;
+            for (int i = 0; i < n; i++) {
+                if (elevFlat[i] <= 0f) continue;
+                float t = climate[i];
+                float p = climate[2 * n + i];
+                if (t < tMin) tMin = t;
+                if (t > tMax) tMax = t;
+                if (p < pMin) pMin = p;
+                if (p > pMax) pMax = p;
+                tSum += t;
+                pSum += p;
+                landPx++;
+            }
+            if (landPx > 0) {
+                climateStr = "temp[" + fmt(tMin) + ".." + fmt(tMax) + "] avg=" + fmt(tSum / landPx)
+                        + " precip[" + fmt(pMin) + ".." + fmt(pMax) + "] avg=" + fmt(pSum / landPx);
+            }
+        }
 
         StringBuilder sb = new StringBuilder(160);
         for (TDBiome b : TDBiome.values()) {
@@ -258,9 +283,9 @@ public final class LocalTerrainProvider {
             yRef = String.valueOf(HeightConverter.metersToMinecraftY((min + max) / 2f));
         }
 
-        TdLog.info("TERRAIN tile z[{}..{}] x[{}..{}] ({}, native={}m/px, {}ms): elevM min={} max={} mean={} land={}% refY={} | biomeCounts:{}",
+        TdLog.info("TERRAIN tile z[{}..{}] x[{}..{}] ({}, native={}m/px, {}ms): elevM min={} max={} mean={} land={}% refY={} climate={} | biomeCounts:{}",
                 i1, i2, j1, j2, "scale1", nativeResolution, elapsed,
-                fmt(min), fmt(max), fmt(mean), fmt(landPct), yRef, sb.toString());
+                fmt(min), fmt(max), fmt(mean), fmt(landPct), yRef, climateStr, sb.toString());
     }
 
     private static String fmt(float v) {

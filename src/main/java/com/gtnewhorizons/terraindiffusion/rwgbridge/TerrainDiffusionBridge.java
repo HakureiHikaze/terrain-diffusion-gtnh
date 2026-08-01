@@ -58,12 +58,16 @@ public final class TerrainDiffusionBridge implements ITerrainDiffusionBridge {
             }
         }
 
-        // Keep the dominant biome's map structures (volcanoes, ancient ruins, ...).
+        // Keep the dominant biome's map structures (ancient ruins, etc.) but skip ocean:
+        // the ocean slot's rMapGen spawns volcanoes, which flooded the world. Land biomes
+        // keep their map structures.
         Arrays.fill(mapGenBiomes, 0f);
         TDBiome dominant = dominantBiome(biomeCounts);
-        RealisticBiomeBase dominantSlot = biomeResolver.resolve(dominant, blockX0 + 8, blockZ0 + 8);
-        if (dominantSlot != null) {
-            mapGenBiomes[dominantSlot.biomeID] = 1f;
+        if (!isOceanBiome(dominant)) {
+            RealisticBiomeBase dominantSlot = biomeResolver.resolve(dominant, blockX0 + 8, blockZ0 + 8);
+            if (dominantSlot != null) {
+                mapGenBiomes[dominantSlot.biomeID] = 1f;
+            }
         }
 
         if (TdLog.getLevel() <= TdLog.LEVEL_DEBUG) {
@@ -133,6 +137,11 @@ public final class TerrainDiffusionBridge implements ITerrainDiffusionBridge {
             }
         }
         return TDBiome.values()[best];
+    }
+
+    private static boolean isOceanBiome(TDBiome biome) {
+        return biome == TDBiome.OCEAN || biome == TDBiome.WARM_OCEAN
+                || biome == TDBiome.COLD_OCEAN || biome == TDBiome.FROZEN_OCEAN;
     }
 
     // Last cached tile, kept for fast repeated block queries.

@@ -57,11 +57,11 @@ public final class RwgBiomeResolver {
         if (pool == null) {
             return fallback(biome);
         }
-        int tileX = blockX >> 8;
-        int tileZ = blockZ >> 8;
-        int start = Math.abs(tileX * 31 + tileZ * 17) % pool.length;
-        for (int i = 0; i < pool.length; i++) {
-            RealisticBiomeBase slot = resolveSlot(pool[(start + i) % pool.length], tileX, tileZ);
+        // Use the FIRST resolvable slot for each AI biome, deterministically and coherently.
+        // A per-tile hash pick (as originally used) made adjacent 256-block tiles choose
+        // different RWG slots for the same AI biome, producing a visible checkerboard.
+        for (String name : pool) {
+            RealisticBiomeBase slot = resolveSlot(name.trim());
             if (slot != null) {
                 return slot;
             }
@@ -77,15 +77,15 @@ public final class RwgBiomeResolver {
         return DEFAULT_MAP.get(biome);
     }
 
-    private RealisticBiomeBase resolveSlot(String name, int tileX, int tileZ) {
+    private RealisticBiomeBase resolveSlot(String name) {
         String trimmed = name.trim();
         if (trimmed.startsWith("bop:")) {
-            return resolveBop(trimmed.substring(4).trim(), tileX, tileZ);
+            return resolveBop(trimmed.substring(4).trim());
         }
         return namedSlot(trimmed);
     }
 
-    private RealisticBiomeBase resolveBop(String category, int tileX, int tileZ) {
+    private RealisticBiomeBase resolveBop(String category) {
         java.util.List<RealisticBiomeBase> list;
         if ("SNOW".equalsIgnoreCase(category)) {
             list = Support.biomes_snow;
@@ -99,8 +99,8 @@ public final class RwgBiomeResolver {
         if (list == null || list.isEmpty()) {
             return null;
         }
-        int idx = Math.abs(tileX * 7 + tileZ * 13) % list.size();
-        return list.get(idx);
+        // Deterministic: first BOP-backed slot in the support list (coherent across tiles).
+        return list.get(0);
     }
 
     /** Resolution for one of RWG's named built-in slots. */

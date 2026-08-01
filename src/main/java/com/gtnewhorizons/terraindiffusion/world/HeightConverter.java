@@ -5,11 +5,14 @@ import com.gtnewhorizons.terraindiffusion.config.TDConfig;
 /**
  * Converts AI elevation (meters) into Minecraft Y, compressed to fit a 0-255 world.
  *
- * <p>GTNH's 1.7.10 overworld is hard-capped at Y=255, so a linear meters-per-block
- * mapping would push realistic peaks far above the build limit. A sqrt profile keeps
- * lowlands vertically expressive while smoothly saturating mountain peaks:
- * Y(m) = 63 + 1.85*sqrt(m) for land, Y(m) = 63 - 0.68*sqrt(-m) for ocean.
- * {@code world.vertical_scale} scales the whole profile.
+ * <p>GTNH's 1.7.10 overworld is hard-capped at Y=255. To keep lowlands gentle and
+ * match the upstream mod's feel (30 m/block at scale 1), elevation below 1800 m maps
+ * linearly ({@code y = 63 + m/30}); higher peaks are sqrt-compressed so they never
+ * exceed the build limit. Ocean depths use the upstream's sqrt profile
+ * ({@code y = 63 - sqrt(|m|+10) + sqrt(10)}), which is gentler near the coast and
+ * avoids the cliff-like look a pure sqrt land curve produces.
+ *
+ * <p>{@code world.vertical_scale} scales the whole deviation-from-sea-level profile.
  */
 public final class HeightConverter {
 
@@ -17,9 +20,10 @@ public final class HeightConverter {
     public static final int MIN_Y = 1;
     public static final int MAX_Y = 250;
 
-    /** Meters of a 4000m peak reach Y = 63 + 1.85*63.2 = 180; 10000m caps near Y=248. */
-    private static final float POS_A = 1.85f;
-    private static final float NEG_B = 0.68f;
+    /** Elevation (m) where the linear lowland mapping switches to sqrt peak compression. */
+    private static final float LINEAR_CAP_M = 1800f;
+    private static final float LINEAR_M_PER_BLOCK = 30f;
+    private static final float PEAK_COEFF = 1.2f;
 
     private HeightConverter() {
     }
@@ -28,9 +32,16 @@ public final class HeightConverter {
         float scale = TDConfig.verticalScale();
         float y;
         if (meters >= 0f) {
-            y = SEA_LEVEL + POS_A * scale * (float) Math.sqrt(meters);
+            if (meters <= LINEAR_CAP_M) {
+                y = SEA_LEVEL + scale * meters / LINEAR_M_PER_BLOCK;
+            } else {
+                y = SEA_LEVEL + scale * LINEAR_CAP_M / LINEAR_M_PER_BLOCK
+                        + scale * (float) Math.sqrt((meters - LINEAR_CAP_M) * PEAK_COEFF);
+            }
         } else {
-            y = SEA_LEVEL - NEG_B * scale * (float) Math.sqrt(-meters);
+            // Upstream ocean profile: gentle near sea level, no infinite slope.
+            float m = -meters;
+            y = SEA_LEVEL + scale * (-(float) Math.sqrt(m + 10f) + (float) Math.sqrt(10f));
         }
         return clamp((int) Math.floor(y));
     }
