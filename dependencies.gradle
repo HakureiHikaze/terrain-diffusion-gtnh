@@ -1,16 +1,11 @@
 dependencies {
-    // Bundled ONNX Runtime with DirectML (Windows GPU). Java 8 compatible (class file v52),
-    // ships its native dlls under ai/onnxruntime/native/. Also provides the CPU EP as fallback.
-    shadowCompile files('libs/onnxruntime-dml.jar')
+    // CUDA build of ONNX Runtime (same artifact the upstream -cuda build uses). This bundles the
+    // CUDA execution provider DLLs; it requires an installed CUDA 12.x + cuDNN runtime on the host.
+    // Falls back to the built-in CPU EP when CUDA is unavailable at runtime.
+    shadowCompile 'com.microsoft.onnxruntime:onnxruntime_gpu:1.20.0'
 
     // Our forked RWG with the ITerrainDiffusionBridge seam. Build ../RWG first.
     compile fileTree(dir: '../RWG/build/libs', include: '*.jar')
     // NOTE: no slf4j dependency. GTNH's runtime lacks slf4j AND LaunchClassLoader
     // parent-delegates the org.slf4j package, so bundling it is useless. Logging uses TdLog.
-}
-
-repositories {
-    flatDir {
-        dirs 'libs'
-    }
 }
