@@ -63,8 +63,9 @@ public final class TerrainDiffusionBridge implements ITerrainDiffusionBridge {
         // keep their map structures.
         Arrays.fill(mapGenBiomes, 0f);
         TDBiome dominant = dominantBiome(biomeCounts);
+        RealisticBiomeBase dominantSlot = null;
         if (!isOceanBiome(dominant)) {
-            RealisticBiomeBase dominantSlot = biomeResolver.resolve(dominant, blockX0 + 8, blockZ0 + 8);
+            dominantSlot = biomeResolver.resolve(dominant, blockX0 + 8, blockZ0 + 8);
             if (dominantSlot != null) {
                 mapGenBiomes[dominantSlot.biomeID] = 1f;
             }
